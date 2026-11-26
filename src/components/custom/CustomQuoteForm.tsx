@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { designOptions, productOptions, projectTypes, quantityRanges, WHATSAPP_URL } from "./data";
 import { submitLead, submitPartialLead } from "./submitLead";
 import { trackEvent } from "@/lib/analytics";
+import PhoneInput from "@/components/shared/PhoneInput";
+import { isPhoneValid, phoneErrorMessage, toE164, validatePhone } from "@/lib/phone";
 
 interface Props {
   projectType: string;
@@ -51,7 +53,6 @@ const OptionButton = ({
 );
 
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
-const phoneOk = (v: string) => /^\+?[\d\s()-]{7,20}$/.test(v.trim());
 
 const CustomQuoteForm = ({ projectType, setProjectType }: Props) => {
   const [step, setStep] = useState(1);
@@ -68,6 +69,7 @@ const CustomQuoteForm = ({ projectType, setProjectType }: Props) => {
     desired_date: "",
     reference_link: "",
   });
+  const [phoneCountry, setPhoneCountry] = useState("CO");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -117,7 +119,7 @@ const CustomQuoteForm = ({ projectType, setProjectType }: Props) => {
       if (document.visibilityState !== "hidden") return;
       const { step: s, sent: done } = stateRef.current;
       if (done || partialSent.current) return;
-      if (!emailOk(data.email) && !phoneOk(data.phone)) return;
+      if (!emailOk(data.email) && !isPhoneValid(phoneCountry, data.phone)) return;
       partialSent.current = true;
       trackEvent("abandon_step", { step: s });
       void submitPartialLead({
@@ -128,11 +130,12 @@ const CustomQuoteForm = ({ projectType, setProjectType }: Props) => {
         quantity_range: quantity,
         design_status: design,
         ...data,
+        phone: isPhoneValid(phoneCountry, data.phone) ? toE164(phoneCountry, data.phone) : data.phone,
       });
     };
     document.addEventListener("visibilitychange", flush);
     return () => document.removeEventListener("visibilitychange", flush);
-  }, [data, projectType, selectedProducts, quantity, design]);
+  }, [data, phoneCountry, projectType, selectedProducts, quantity, design]);
 
   const begin = () => {
     if (!started) {
@@ -161,7 +164,8 @@ const CustomQuoteForm = ({ projectType, setProjectType }: Props) => {
   const validate = () => {
     const e: Record<string, string> = {};
     if (!data.name.trim()) e.name = "Cuéntanos tu nombre";
-    if (!phoneOk(data.phone)) e.phone = "Escribe un WhatsApp válido, ej: +57 300 000 0000";
+    const pe = validatePhone(phoneCountry, data.phone);
+    if (pe) e.phone = phoneErrorMessage(phoneCountry, pe);
     if (!emailOk(data.email)) e.email = "Escribe un correo válido";
     if (!data.city.trim()) e.city = "Indícanos tu ciudad";
     if (!data.desired_date.trim()) e.desired_date = "Indícanos para cuándo lo necesitas";
@@ -180,6 +184,7 @@ const CustomQuoteForm = ({ projectType, setProjectType }: Props) => {
       quantity_range: quantity,
       design_status: design,
       ...data,
+      phone: toE164(phoneCountry, data.phone),
     };
 
     setSent(true);
@@ -362,7 +367,26 @@ const CustomQuoteForm = ({ projectType, setProjectType }: Props) => {
                   <div className="grid gap-4 sm:grid-cols-2">
                     {field("name", "Nombre", { required: true })}
                     {field("company_team", "Empresa / equipo")}
-                    {field("phone", "WhatsApp", { required: true, placeholder: "+57 300 000 0000" })}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="phone" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        WhatsApp <span className="text-accent">*</span>
+                      </Label>
+                      <PhoneInput
+                        id="phone"
+                        country={phoneCountry}
+                        onCountryChange={(c) => {
+                          setPhoneCountry(c);
+                          if (errors.phone) setErrors((p) => ({ ...p, phone: "" }));
+                        }}
+                        value={data.phone}
+                        onChange={(v) => {
+                          setData((d) => ({ ...d, phone: v }));
+                          if (errors.phone) setErrors((p) => ({ ...p, phone: "" }));
+                        }}
+                        invalid={!!errors.phone}
+                      />
+                      {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
+                    </div>
                     {field("email", "Correo", { required: true, type: "email" })}
                     {field("city", "Ciudad", { required: true })}
                     {field("desired_date", "¿Para cuándo lo necesitas?", { required: true })}

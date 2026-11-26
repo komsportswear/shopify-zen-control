@@ -47,7 +47,7 @@ const copy = {
       name: "Name",
       company: "Company",
       role: "Role (optional)",
-      phone: "WhatsApp with country code",
+      phone: "WhatsApp",
       email: "Business email",
       country: "Country",
       city: "City",
@@ -90,7 +90,7 @@ const copy = {
       name: "Nombre",
       company: "Empresa",
       role: "Cargo (opcional)",
-      phone: "WhatsApp con código de país",
+      phone: "WhatsApp",
       email: "Correo corporativo",
       country: "País",
       city: "Ciudad",
@@ -114,7 +114,8 @@ const copy = {
 };
 
 const emailOk = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
-const phoneOk = (value: string) => /^\+?[\d\s()-]{7,20}$/.test(value.trim());
+import PhoneInput from "@/components/shared/PhoneInput";
+import { isPhoneValid, phoneErrorMessage, toE164, validatePhone } from "@/lib/phone";
 
 const Option = ({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) => (
   <Button
@@ -137,6 +138,7 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
   const [quantity, setQuantity] = useState("");
   const [design, setDesign] = useState("");
   const [referenceLink, setReferenceLink] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState("US");
   const [data, setData] = useState({ name: "", company: "", role: "", phone: "", email: "", country: "", city: "", target_date: "", website: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
@@ -182,7 +184,7 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
   useEffect(() => {
     const flush = () => {
       if (document.visibilityState !== "hidden" || stateRef.current.sent || partialSent.current) return;
-      if (!emailOk(data.email) && !phoneOk(data.phone)) return;
+      if (!emailOk(data.email) && !isPhoneValid(phoneCountry, data.phone)) return;
       partialSent.current = true;
       trackEvent("white_label_abandon", { step: stateRef.current.step, language });
       void submitPartialWhiteLabelLead({
@@ -196,11 +198,12 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
         target_date: data.target_date,
         reference_link: referenceLink,
         ...data,
+        phone: isPhoneValid(phoneCountry, data.phone) ? toE164(phoneCountry, data.phone) : data.phone,
       });
     };
     document.addEventListener("visibilitychange", flush);
     return () => document.removeEventListener("visibilitychange", flush);
-  }, [buyerType, data, design, language, quantity, referenceLink, selectedProducts]);
+  }, [buyerType, data, phoneCountry, design, language, quantity, referenceLink, selectedProducts]);
 
   const next = () => setStep((current) => Math.min(5, current + 1));
   const canContinue = (step === 1 && !!buyerType) || (step === 2 && selectedProducts.length > 0) || (step === 3 && !!quantity) || (step === 4 && !!design);
@@ -210,7 +213,8 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
     const nextErrors: Record<string, string> = {};
     if (!data.name.trim()) nextErrors.name = t.requiredName;
     if (!data.company.trim()) nextErrors.company = t.requiredCompany;
-    if (!phoneOk(data.phone)) nextErrors.phone = t.invalidPhone;
+    const pe = validatePhone(phoneCountry, data.phone);
+    if (pe) nextErrors.phone = phoneErrorMessage(phoneCountry, pe, language);
     if (!emailOk(data.email)) nextErrors.email = t.invalidEmail;
     if (!data.country.trim()) nextErrors.country = t.requiredCountry;
     if (!data.city.trim()) nextErrors.city = t.requiredCity;
@@ -231,6 +235,7 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
       design_status: design,
       reference_link: referenceLink,
       ...data,
+      phone: toE164(phoneCountry, data.phone),
     };
     setSent(true);
     localStorage.removeItem(WHITE_LABEL_STORAGE_KEY);
@@ -291,7 +296,7 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
               {step === 2 && <div className="space-y-5"><h3 className="text-xl font-bold">{t.steps[1][0]}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{productOptions.map((item) => <Option key={item.value} active={selectedProducts.includes(item.value)} onClick={() => { setSelectedProducts((current) => current.includes(item.value) ? current.filter((value) => value !== item.value) : [...current, item.value]); trackEvent("white_label_product_select", { product: item.value, language }); }}>{item[language]}</Option>)}</div></div>}
               {step === 3 && <div className="space-y-5"><h3 className="text-xl font-bold">{t.steps[2][0]}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{quantityRanges.map((range) => <Option key={range} active={quantity === range} onClick={() => { setQuantity(range); next(); }}>{range}</Option>)}</div></div>}
               {step === 4 && <div className="space-y-5"><h3 className="text-xl font-bold">{t.steps[3][0]}</h3><div className="grid gap-3 sm:grid-cols-3">{designOptions.map((item) => <Option key={item.value} active={design === item.value} onClick={() => { setDesign(item.value); next(); }}>{item[language]}</Option>)}</div><div className="pt-2"><Label htmlFor="white-label-reference" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t.reference}</Label><Input id="white-label-reference" type="url" value={referenceLink} onChange={(event) => setReferenceLink(event.target.value)} placeholder="https://" className="mt-1.5 h-12 rounded-none" /></div></div>}
-              {step === 5 && <form onSubmit={submit} noValidate className="space-y-5"><div><h3 className="text-xl font-bold">{t.steps[4][0]}</h3><p className="mt-2 text-base leading-relaxed text-muted-foreground">{t.almost}</p></div><div className="grid gap-4 sm:grid-cols-2">{field("name", true)}{field("company", true)}{field("role")}{field("email", true, "email")}{field("phone", true, "tel", "+1 555 000 0000")}{field("country", true)}{field("city", true)}{field("target_date", true)}<div className="sm:col-span-2">{field("website", false, "url", "https://")}</div></div><Button variant="kom" size="lg" type="submit" className="h-12 w-full rounded-none">{t.submit}</Button><p className="text-center text-base leading-relaxed text-muted-foreground">{t.note}</p></form>}
+              {step === 5 && <form onSubmit={submit} noValidate className="space-y-5"><div><h3 className="text-xl font-bold">{t.steps[4][0]}</h3><p className="mt-2 text-base leading-relaxed text-muted-foreground">{t.almost}</p></div><div className="grid gap-4 sm:grid-cols-2">{field("name", true)}{field("company", true)}{field("role")}{field("email", true, "email")}<div className="space-y-1.5"><Label htmlFor="white-label-phone" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t.fields.phone} <span className="text-accent">*</span></Label><PhoneInput id="white-label-phone" lang={language} country={phoneCountry} onCountryChange={(c) => { setPhoneCountry(c); if (errors.phone) setErrors((p) => ({ ...p, phone: "" })); }} value={data.phone} onChange={(v) => { setData((d) => ({ ...d, phone: v })); if (errors.phone) setErrors((p) => ({ ...p, phone: "" })); }} invalid={!!errors.phone} />{errors.phone && <p className="text-sm text-destructive">{errors.phone}</p>}</div>{field("country", true)}{field("city", true)}{field("target_date", true)}<div className="sm:col-span-2">{field("website", false, "url", "https://")}</div></div><Button variant="kom" size="lg" type="submit" className="h-12 w-full rounded-none">{t.submit}</Button><p className="text-center text-base leading-relaxed text-muted-foreground">{t.note}</p></form>}
 
               <div className="mt-8 flex items-center justify-between">
                 <Button type="button" variant="ghost" onClick={() => setStep((current) => Math.max(1, current - 1))} className={cn("rounded-none text-muted-foreground", step === 1 && "invisible")}><ArrowLeft className="h-4 w-4" /> {t.back}</Button>

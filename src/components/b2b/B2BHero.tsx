@@ -1,3 +1,5 @@
+import PhoneInput from "@/components/shared/PhoneInput";
+import { phoneErrorMessage, toE164, validatePhone } from "@/lib/phone";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -83,6 +85,7 @@ const TrustSignalsBlock = ({ className }: { className?: string }) => (
 
 const B2BHero = () => {
   const [formData, setFormData] = useState<FormData>(initialFormData);
+  const [phoneCountry, setPhoneCountry] = useState("CO");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>(
@@ -96,7 +99,8 @@ const B2BHero = () => {
     if (!formData.ciudad.trim()) newErrors.ciudad = "Requerido";
     if (!formData.pais.trim()) newErrors.pais = "Requerido";
     if (!formData.tipoNegocio) newErrors.tipoNegocio = "Requerido";
-    if (!formData.whatsapp.trim()) newErrors.whatsapp = "Requerido";
+    const pe = validatePhone(phoneCountry, formData.whatsapp);
+    if (pe) newErrors.whatsapp = phoneErrorMessage(phoneCountry, pe);
 
     if (!formData.email.trim()) {
       newErrors.email = "Requerido";
@@ -131,7 +135,7 @@ const B2BHero = () => {
         ciudad: formData.ciudad.trim(),
         pais: formData.pais.trim(),
         tipoNegocio: formData.tipoNegocio,
-        whatsapp: formData.whatsapp.trim(),
+        whatsapp: toE164(phoneCountry, formData.whatsapp),
         email: formData.email.trim(),
         vendeDeportivas: formData.vendeDeportivas,
         autorizaDatos: formData.autorizaDatos ? "si" : "no",
@@ -304,16 +308,21 @@ const B2BHero = () => {
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 w-full">
-                  <Input
-                    placeholder="WhatsApp *"
-                    value={formData.whatsapp}
-                    onChange={(e) => updateField("whatsapp", e.target.value)}
-                    className={`h-11 w-full bg-background/10 text-background placeholder:text-background/50 ${
-                      errors.whatsapp
-                        ? "border-destructive"
-                        : "border-background/20"
-                    }`}
-                  />
+                  <div className="w-full">
+                    <PhoneInput
+                      tone="dark"
+                      className="h-11"
+                      country={phoneCountry}
+                      onCountryChange={setPhoneCountry}
+                      value={formData.whatsapp}
+                      onChange={(v) => updateField("whatsapp", v)}
+                      invalid={!!errors.whatsapp}
+                      placeholder="WhatsApp *"
+                    />
+                    {errors.whatsapp && errors.whatsapp !== "Requerido" && (
+                      <p className="mt-1 text-xs text-destructive">{errors.whatsapp}</p>
+                    )}
+                  </div>
 
                   <Input
                     placeholder="Correo *"
