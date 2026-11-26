@@ -12,7 +12,7 @@ export interface PhoneCountry {
 
 export const PHONE_COUNTRIES: PhoneCountry[] = [
   { iso: "CO", name: { es: "Colombia", en: "Colombia" }, flag: "🇨🇴", dial: "57", min: 10, max: 10, mobilePrefix: "3", example: "310 000 0000" },
-  { iso: "US", name: { es: "Estados Unidos / Canadá", en: "United States / Canada" }, flag: "🇺🇸", dial: "1", min: 10, max: 10, example: "555 000 0000" },
+  { iso: "US", name: { es: "EE. UU. / Canadá", en: "USA / Canada" }, flag: "🇺🇸", dial: "1", min: 10, max: 10, example: "555 000 0000" },
   { iso: "MX", name: { es: "México", en: "Mexico" }, flag: "🇲🇽", dial: "52", min: 10, max: 10, example: "55 0000 0000" },
   { iso: "EC", name: { es: "Ecuador", en: "Ecuador" }, flag: "🇪🇨", dial: "593", min: 9, max: 9, mobilePrefix: "9", example: "99 000 0000" },
   { iso: "PE", name: { es: "Perú", en: "Peru" }, flag: "🇵🇪", dial: "51", min: 9, max: 9, mobilePrefix: "9", example: "900 000 000" },

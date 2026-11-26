@@ -1,5 +1,6 @@
 import { PHONE_COUNTRIES, getCountry, onlyDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 
 interface Props {
   id?: string;
@@ -27,21 +28,28 @@ const PhoneInput = ({ id, country, onCountryChange, value, onChange, invalid, la
         className,
       )}
     >
-      <select
-        aria-label={lang === "en" ? "Country code" : "Indicativo del país"}
-        value={country}
-        onChange={(e) => onCountryChange(e.target.value)}
-        className={cn(
-          "shrink-0 cursor-pointer border-r bg-transparent pl-3 pr-1 text-sm font-medium outline-none",
-          dark ? "border-background/20 [&>option]:text-foreground" : "border-input",
-        )}
-      >
-        {PHONE_COUNTRIES.map((p) => (
-          <option key={p.iso} value={p.iso}>
-            {p.flag} +{p.dial} {p.name[lang]}
-          </option>
-        ))}
-      </select>
+      <Select value={country} onValueChange={onCountryChange}>
+        <SelectTrigger
+          aria-label={lang === "en" ? "Country code" : "Indicativo del país"}
+          className={cn(
+            "h-full w-auto shrink-0 gap-1 rounded-none border-0 border-r bg-transparent px-2.5 text-sm font-medium focus:outline-none focus:ring-0 focus-visible:ring-0",
+            dark ? "border-background/20 text-background" : "border-input text-foreground",
+          )}
+        >
+          <span className="whitespace-nowrap">
+            {c.flag} +{c.dial}
+          </span>
+        </SelectTrigger>
+        <SelectContent position="popper" align="start" className="max-h-72 rounded-none border-border">
+          {PHONE_COUNTRIES.map((p) => (
+            <SelectItem key={p.iso} value={p.iso} className="rounded-none py-2 text-sm">
+              <span className="mr-1.5">{p.flag}</span>
+              <span className="inline-block w-11">+{p.dial}</span>
+              <span className="opacity-60">{p.name[lang]}</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <input
         id={id}
         type="tel"
