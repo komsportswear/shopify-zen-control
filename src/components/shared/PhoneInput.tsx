@@ -62,7 +62,7 @@ const PhoneInput = ({ id, country, onCountryChange, value, onChange, invalid, la
         onChange={(e) => onChange(e.target.value.replace(/[^\d\s()-]/g, "").slice(0, c.max + 6))}
         onBlur={() => onChange(onlyDigits(value) ? value.trim() : "")}
         className={cn(
-          "min-w-0 flex-1 bg-transparent px-3 text-base outline-none",
+          "w-0 min-w-0 flex-1 bg-transparent px-3 text-base outline-none",
           dark ? "placeholder:text-background/50" : "placeholder:text-muted-foreground",
         )}
       />
