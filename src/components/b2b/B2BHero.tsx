@@ -127,7 +127,7 @@ const B2BHero = () => {
 
     try {
       const WEBHOOK_URL =
-        "https://script.google.com/macros/s/AKfycbwZMgAB3SzuXuJF3bZEpsQoNTuaYWiyQndQslI03uKbmn8rsk6AmI0yVa92shNsihbyOw/exec";
+        "https://script.google.com/macros/s/AKfycbwifWnP7cdwszqrJ4xCuaD_ZJ1lS98WX2y05BW-rMYyx5R37UgvA-gJuakr_zJOZfQ/exec";
 
       const payload = new URLSearchParams({
         nombre: formData.nombre.trim(),
