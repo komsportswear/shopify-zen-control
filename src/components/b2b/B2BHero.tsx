@@ -135,7 +135,7 @@ const B2BHero = () => {
 
     try {
       const WEBHOOK_URL =
-        "https://script.google.com/macros/s/AKfycbwifWnP7cdwszqrJ4xCuaD_ZJ1lS98WX2y05BW-rMYyx5R37UgvA-gJuakr_zJOZfQ/exec";
+        "https://script.google.com/macros/s/AKfycbx91T7kVpHtXp4rsCih3styJc8IPzRy7CCjev2BWHwweOr__ufc8oC8lB6PsCkCxQ/exec";
 
       const lead = {
         nombre: formData.nombre.trim(),

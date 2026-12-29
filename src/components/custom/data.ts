@@ -8,7 +8,7 @@ import prodGorras from "@/assets/prod-gorras.webp";
 import prodCorporativos from "@/assets/prod-corporativos.webp";
 
 export const WEBHOOK_URL =
-  "https://script.google.com/macros/s/AKfycbwifWnP7cdwszqrJ4xCuaD_ZJ1lS98WX2y05BW-rMYyx5R37UgvA-gJuakr_zJOZfQ/exec";
+  "https://script.google.com/macros/s/AKfycbx91T7kVpHtXp4rsCih3styJc8IPzRy7CCjev2BWHwweOr__ufc8oC8lB6PsCkCxQ/exec";
 
 export const WHATSAPP_URL =
   "https://wa.me/573057884628?text=Hola%2C%20quiero%20cotizar%20productos%20personalizados%20con%20KOM";
