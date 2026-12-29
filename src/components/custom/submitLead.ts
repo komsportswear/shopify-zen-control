@@ -3,6 +3,7 @@ import { getUtmParams } from "@/lib/analytics";
 
 export interface LeadPayload {
   source: string;
+  asesora_asignada?: string;
   project_type: string;
   products: string;
   quantity_range: string;

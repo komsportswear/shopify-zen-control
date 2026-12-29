@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,9 +13,11 @@ import {
   productOptions,
   quantityRanges,
   WHITE_LABEL_STORAGE_KEY,
-  WHITE_LABEL_WHATSAPP,
 } from "./data";
 import { submitPartialWhiteLabelLead, submitWhiteLabelLead } from "./submitWhiteLabelLead";
+
+import CatalogNextStep from "@/components/shared/CatalogNextStep";
+import { selectSalesRep, submitWithRep, type CatalogHandoff, type SalesRep } from "@/lib/salesReps";
 
 interface Props {
   language: Language;
@@ -141,6 +143,10 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
   const [phoneCountry, setPhoneCountry] = useState("US");
   const [data, setData] = useState({ name: "", company: "", role: "", phone: "", email: "", country: "", city: "", target_date: "", website: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const submitting = useRef(false);
+  const assignedRep = useRef<SalesRep | null>(null);
+  const [handoff, setHandoff] = useState<CatalogHandoff | null>(null);
   const [sent, setSent] = useState(false);
   const [restored, setRestored] = useState(false);
   const stateRef = useRef({ step: 1, sent: false });
@@ -183,7 +189,7 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
 
   useEffect(() => {
     const flush = () => {
-      if (document.visibilityState !== "hidden" || stateRef.current.sent || partialSent.current) return;
+      if (document.visibilityState !== "hidden" || stateRef.current.sent || submitting.current || partialSent.current) return;
       if (!emailOk(data.email) && !isPhoneValid(phoneCountry, data.phone)) return;
       partialSent.current = true;
       trackEvent("white_label_abandon", { step: stateRef.current.step, language });
@@ -223,9 +229,9 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
     return Object.keys(nextErrors).length === 0;
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!validate()) return;
+    if (submitting.current || !validate()) return;
     const lead = {
       source: "landing-white-labelling",
       language,
@@ -237,13 +243,22 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
       ...data,
       phone: toE164(phoneCountry, data.phone),
     };
-    setSent(true);
-    localStorage.removeItem(WHITE_LABEL_STORAGE_KEY);
-    trackEvent("white_label_complete", { language, buyer_type: buyerType, quantity_range: quantity });
-    void submitWhiteLabelLead(lead).catch(() => {
+    submitting.current = true;
+    setSending(true);
+    assignedRep.current ??= selectSalesRep();
+    try {
+      const result = await submitWithRep(lead, assignedRep.current, "white-label", submitWhiteLabelLead, language);
+      stateRef.current.sent = true;
+      setHandoff(result);
+      setSent(true);
+      localStorage.removeItem(WHITE_LABEL_STORAGE_KEY);
+      trackEvent("white_label_complete", { language, buyer_type: buyerType, quantity_range: quantity });
+    } catch {
       toast.error(t.error);
-      setSent(false);
-    });
+    } finally {
+      submitting.current = false;
+      setSending(false);
+    }
   };
 
   const field = (id: keyof typeof data, required = false, type = "text", placeholder?: string) => (
@@ -275,15 +290,8 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
           <h2 className="mt-3 text-3xl font-bold tracking-tighter md:text-5xl">{t.heading}</h2>
           <p className="mt-4 max-w-2xl text-lg text-muted-foreground">{t.intro}</p>
 
-          {sent ? (
-            <div className="mt-10 border border-border bg-kom-surface p-8 text-center sm:p-12">
-              <CheckCircle2 className="mx-auto h-12 w-12 text-accent" />
-              <h3 className="mt-5 text-2xl font-bold">{t.success}</h3>
-              <p className="mt-3 text-muted-foreground">{t.successText}</p>
-              <Button variant="kom" size="lg" className="mt-7 rounded-none" onClick={() => window.open(WHITE_LABEL_WHATSAPP, "_blank")}>
-                <MessageCircle className="h-5 w-5" /> {t.whatsapp}
-              </Button>
-            </div>
+          {sent && handoff ? (
+            <div className="mt-10"><CatalogNextStep handoff={handoff} kind="white-label" language={language} /></div>
           ) : (
             <div className="mt-10 border border-border p-5 sm:p-10">
               <div className="mb-3 flex items-baseline justify-between gap-4">
@@ -296,7 +304,7 @@ const WhiteLabelQuoteForm = ({ language, buyerType, setBuyerType, requestedProdu
               {step === 2 && <div className="space-y-5"><h3 className="text-xl font-bold">{t.steps[1][0]}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{productOptions.map((item) => <Option key={item.value} active={selectedProducts.includes(item.value)} onClick={() => { setSelectedProducts((current) => current.includes(item.value) ? current.filter((value) => value !== item.value) : [...current, item.value]); trackEvent("white_label_product_select", { product: item.value, language }); }}>{item[language]}</Option>)}</div></div>}
               {step === 3 && <div className="space-y-5"><h3 className="text-xl font-bold">{t.steps[2][0]}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{quantityRanges.map((range) => <Option key={range} active={quantity === range} onClick={() => { setQuantity(range); next(); }}>{range}</Option>)}</div></div>}
               {step === 4 && <div className="space-y-5"><h3 className="text-xl font-bold">{t.steps[3][0]}</h3><div className="grid gap-3 sm:grid-cols-3">{designOptions.map((item) => <Option key={item.value} active={design === item.value} onClick={() => { setDesign(item.value); next(); }}>{item[language]}</Option>)}</div><div className="pt-2"><Label htmlFor="white-label-reference" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t.reference}</Label><Input id="white-label-reference" type="url" value={referenceLink} onChange={(event) => setReferenceLink(event.target.value)} placeholder="https://" className="mt-1.5 h-12 rounded-none" /></div></div>}
-              {step === 5 && <form onSubmit={submit} noValidate className="space-y-5"><div><h3 className="text-xl font-bold">{t.steps[4][0]}</h3><p className="mt-2 text-base leading-relaxed text-muted-foreground">{t.almost}</p></div><div className="grid gap-4 sm:grid-cols-2">{field("name", true)}{field("company", true)}{field("role")}{field("email", true, "email")}<div className="space-y-1.5"><Label htmlFor="white-label-phone" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t.fields.phone} <span className="text-accent">*</span></Label><PhoneInput id="white-label-phone" lang={language} country={phoneCountry} onCountryChange={(c) => { setPhoneCountry(c); if (errors.phone) setErrors((p) => ({ ...p, phone: "" })); }} value={data.phone} onChange={(v) => { setData((d) => ({ ...d, phone: v })); if (errors.phone) setErrors((p) => ({ ...p, phone: "" })); }} invalid={!!errors.phone} />{errors.phone && <p className="text-sm text-destructive">{errors.phone}</p>}</div>{field("country", true)}{field("city", true)}{field("target_date", true)}<div className="sm:col-span-2">{field("website", false, "url", "https://")}</div></div><Button variant="kom" size="lg" type="submit" className="h-12 w-full rounded-none">{t.submit}</Button><p className="text-center text-base leading-relaxed text-muted-foreground">{t.note}</p></form>}
+              {step === 5 && <form onSubmit={submit} noValidate className="space-y-5"><div><h3 className="text-xl font-bold">{t.steps[4][0]}</h3><p className="mt-2 text-base leading-relaxed text-muted-foreground">{t.almost}</p></div><div className="grid gap-4 sm:grid-cols-2">{field("name", true)}{field("company", true)}{field("role")}{field("email", true, "email")}<div className="space-y-1.5"><Label htmlFor="white-label-phone" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t.fields.phone} <span className="text-accent">*</span></Label><PhoneInput id="white-label-phone" lang={language} country={phoneCountry} onCountryChange={(c) => { setPhoneCountry(c); if (errors.phone) setErrors((p) => ({ ...p, phone: "" })); }} value={data.phone} onChange={(v) => { setData((d) => ({ ...d, phone: v })); if (errors.phone) setErrors((p) => ({ ...p, phone: "" })); }} invalid={!!errors.phone} />{errors.phone && <p className="text-sm text-destructive">{errors.phone}</p>}</div>{field("country", true)}{field("city", true)}{field("target_date", true)}<div className="sm:col-span-2">{field("website", false, "url", "https://")}</div></div><Button variant="kom" size="lg" type="submit" disabled={sending} className="h-12 w-full rounded-none">{sending ? <><Loader2 className="h-5 w-5 animate-spin" /> {language === "en" ? "Sending..." : "Enviando..."}</> : t.submit}</Button><p className="text-center text-base leading-relaxed text-muted-foreground">{t.note}</p></form>}
 
               <div className="mt-8 flex items-center justify-between">
                 <Button type="button" variant="ghost" onClick={() => setStep((current) => Math.max(1, current - 1))} className={cn("rounded-none text-muted-foreground", step === 1 && "invisible")}><ArrowLeft className="h-4 w-4" /> {t.back}</Button>

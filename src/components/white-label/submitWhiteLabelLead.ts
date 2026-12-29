@@ -3,6 +3,7 @@ import { getUtmParams } from "@/lib/analytics";
 
 export interface WhiteLabelLead {
   source: string;
+  asesora_asignada?: string;
   language: string;
   buyer_type: string;
   products: string;

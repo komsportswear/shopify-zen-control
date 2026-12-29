@@ -1,10 +1,9 @@
 import PhoneInput from "@/components/shared/PhoneInput";
 import { phoneErrorMessage, toE164, validatePhone } from "@/lib/phone";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   Loader2,
-  CheckCircle2,
   Award,
   Package,
   Headphones,
@@ -23,6 +22,9 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import heroImg from "@/assets/b2b-hero.jpg";
+
+import CatalogNextStep from "@/components/shared/CatalogNextStep";
+import { selectSalesRep, submitWithRep, type CatalogHandoff, type SalesRep } from "@/lib/salesReps";
 
 const trustSignals = [
   { icon: Award, label: "Marca especializada" },
@@ -86,6 +88,9 @@ const TrustSignalsBlock = ({ className }: { className?: string }) => (
 const B2BHero = () => {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [phoneCountry, setPhoneCountry] = useState("CO");
+  const assignedRep = useRef<SalesRep | null>(null);
+  const submitting = useRef(false);
+  const [handoff, setHandoff] = useState<CatalogHandoff | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>(
@@ -118,18 +123,21 @@ const B2BHero = () => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
+    if (submitting.current) return;
     if (!validateForm()) {
       toast.error("Completa los campos requeridos");
       return;
     }
 
+    submitting.current = true;
     setIsSubmitting(true);
+    assignedRep.current ??= selectSalesRep();
 
     try {
       const WEBHOOK_URL =
         "https://script.google.com/macros/s/AKfycbwifWnP7cdwszqrJ4xCuaD_ZJ1lS98WX2y05BW-rMYyx5R37UgvA-gJuakr_zJOZfQ/exec";
 
-      const payload = new URLSearchParams({
+      const lead = {
         nombre: formData.nombre.trim(),
         tienda: formData.tienda.trim(),
         ciudad: formData.ciudad.trim(),
@@ -139,16 +147,17 @@ const B2BHero = () => {
         email: formData.email.trim(),
         vendeDeportivas: formData.vendeDeportivas,
         autorizaDatos: formData.autorizaDatos ? "si" : "no",
-      });
+      };
 
-      await fetch(WEBHOOK_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-        },
-        body: payload.toString(),
+      const result = await submitWithRep(lead, assignedRep.current, "distribuidores", async (assignedLead) => {
+        await fetch(WEBHOOK_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: new URLSearchParams(assignedLead).toString(),
+        });
       });
+      setHandoff(result);
 
       setIsSubmitted(true);
       setFormData(initialFormData);
@@ -157,6 +166,7 @@ const B2BHero = () => {
       console.error("Error enviando formulario:", error);
       toast.error("Error al enviar. Intenta de nuevo.");
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -211,19 +221,8 @@ const B2BHero = () => {
 
           {/* FORMULARIO */}
           <div className="order-2 lg:order-1 w-full max-w-md mx-auto lg:max-w-none">
-            {isSubmitted ? (
-              <div className="rounded-2xl border border-background/20 bg-background/10 p-6 text-center backdrop-blur-xl sm:rounded-3xl sm:p-8 md:p-10 w-full">
-                <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-accent/20 sm:h-16 sm:w-16">
-                  <CheckCircle2 className="h-7 w-7 text-accent sm:h-8 sm:w-8" />
-                </div>
-                <h3 className="text-xl font-bold text-background sm:text-2xl">
-                  ¡Solicitud recibida!
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-background/70 sm:text-base">
-                  Nuestro equipo revisará tu solicitud y se pondrá en contacto
-                  contigo.
-                </p>
-              </div>
+            {isSubmitted && handoff ? (
+              <CatalogNextStep handoff={handoff} kind="distribuidores" dark />
             ) : (
               <form
                 onSubmit={handleSubmit}
